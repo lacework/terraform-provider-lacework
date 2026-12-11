@@ -372,11 +372,13 @@ func resourceLaceworkReportRuleRead(d *schema.ResourceData, meta interface{}) er
 	d.Set("enabled", response.Data.Filter.Enabled == 1)
 	d.Set("created_or_updated_time", response.Data.Filter.CreatedOrUpdatedTime)
 	d.Set("created_or_updated_by", response.Data.Filter.CreatedOrUpdatedBy)
-	d.Set("type_name", response.Data.Type)
+	d.Set("type", response.Data.Type)
 	d.Set("severities", api.NewReportRuleSeveritiesFromIntSlice(response.Data.Filter.Severity).ToStringSlice())
 	d.Set("email_alert_channels", response.Data.EmailAlertChannels)
 	d.Set("resource_groups", response.Data.Filter.ResourceGroups)
-	setNotificationTypes(d, response.Data.ReportNotificationTypes)
+	if err := setNotificationTypes(d, response.Data.ReportNotificationTypes); err != nil {
+		return err
+	}
 
 	log.Printf("[INFO] Read report rule with guid %s\n", response.Data.Guid)
 	return nil
@@ -506,10 +508,10 @@ func getReportRuleNotifications(d *schema.ResourceData) api.ReportRuleNotificati
 			AgentEvents:               d.Get("daily_compliance_reports.0.host_security").(bool),
 			OpenShiftCompliance:       d.Get("daily_compliance_reports.0.openshift_compliance").(bool),
 			OpenShiftComplianceEvents: d.Get("daily_compliance_reports.0.openshift_compliance_events").(bool),
-			PlatformEvents:            d.Get("daily_compliance_reports.0.host_security").(bool),
+			PlatformEvents:            d.Get("daily_compliance_reports.0.platform").(bool),
 			AwsCloudtrailEvents:       d.Get("daily_compliance_reports.0.aws_cloudtrail").(bool),
-			AwsComplianceEvents:       d.Get("daily_compliance_reports.0.host_security").(bool),
-			AzureComplianceEvents:     d.Get("daily_compliance_reports.0.aws_compliance").(bool),
+			AwsComplianceEvents:       d.Get("daily_compliance_reports.0.aws_compliance").(bool),
+			AzureComplianceEvents:     d.Get("daily_compliance_reports.0.azure_compliance").(bool),
 			AzureActivityLogEvents:    d.Get("daily_compliance_reports.0.azure_activity_log").(bool),
 			GcpAuditTrailEvents:       d.Get("daily_compliance_reports.0.gcp_audit_trail").(bool),
 			GcpComplianceEvents:       d.Get("daily_compliance_reports.0.gcp_compliance").(bool),
@@ -527,42 +529,66 @@ func getReportRuleNotifications(d *schema.ResourceData) api.ReportRuleNotificati
 	return reports
 }
 
-func setNotificationTypes(d *schema.ResourceData, notifications api.ReportRuleNotificationTypes) {
-	d.Set("aws_compliance_reports.0.cis_s3", notifications.AwsCisS3)
-	d.Set("aws_compliance_reports.0.hipaa", notifications.AwsHipaa)
-	d.Set("aws_compliance_reports.0.iso_2700", notifications.AwsIso2700)
-	d.Set("aws_compliance_reports.0.nist_800_53_rev4", notifications.AwsNist80053Rev4)
-	d.Set("aws_compliance_reports.0.nist_800_171_rev2", notifications.AwsNist800171Rev2)
-	d.Set("aws_compliance_reports.0.pci", notifications.AwsPci)
-	d.Set("aws_compliance_reports.0.soc", notifications.AwsSoc)
-	d.Set("aws_compliance_reports.0.soc_rev2", notifications.AwsSocRev2)
+func setNotificationTypes(d *schema.ResourceData, notifications api.ReportRuleNotificationTypes) error {
+	reports := map[string]map[string]bool{
+		"aws_compliance_reports": {
+			"cis_s3":            notifications.AwsCisS3,
+			"hipaa":             notifications.AwsHipaa,
+			"iso_2700":          notifications.AwsIso2700,
+			"nist_800_53_rev4":  notifications.AwsNist80053Rev4,
+			"nist_800_171_rev2": notifications.AwsNist800171Rev2,
+			"pci":               notifications.AwsPci,
+			"soc":               notifications.AwsSoc,
+			"soc_rev2":          notifications.AwsSocRev2,
+		},
+		"gcp_compliance_reports": {
+			"cis":        notifications.GcpCis,
+			"hipaa":      notifications.GcpHipaa,
+			"hipaa_rev2": notifications.GcpHipaaRev2,
+			"iso_27001":  notifications.GcpIso27001,
+			"cis_12":     notifications.GcpCis12,
+			"k8s":        notifications.GcpK8s,
+			"pci":        notifications.GcpPci,
+			"pci_rev2":   notifications.GcpPciRev2,
+			"soc":        notifications.GcpSoc,
+			"soc_rev2":   notifications.GcpSocRev2,
+		},
+		"azure_compliance_reports": {
+			"cis":     notifications.AzureCis,
+			"cis_131": notifications.AzureCis131,
+			"pci":     notifications.AzurePci,
+			"soc":     notifications.AzureSoc,
+		},
+		"daily_compliance_reports": {
+			"host_security":               notifications.AgentEvents,
+			"openshift_compliance":        notifications.OpenShiftCompliance,
+			"openshift_compliance_events": notifications.OpenShiftComplianceEvents,
+			"platform":                    notifications.PlatformEvents,
+			"aws_cloudtrail":              notifications.AwsCloudtrailEvents,
+			"aws_compliance":              notifications.AwsComplianceEvents,
+			"azure_compliance":            notifications.AzureComplianceEvents,
+			"azure_activity_log":          notifications.AzureActivityLogEvents,
+			"gcp_audit_trail":             notifications.GcpAuditTrailEvents,
+			"gcp_compliance":              notifications.GcpComplianceEvents,
+		},
+	}
 
-	d.Set("gcp_compliance_reports.0.cis", notifications.GcpCis)
-	d.Set("gcp_compliance_reports.0.hipaa", notifications.GcpHipaa)
-	d.Set("gcp_compliance_reports.0.hipaa_rev2", notifications.GcpHipaaRev2)
-	d.Set("gcp_compliance_reports.0.iso_27001", notifications.GcpIso27001)
-	d.Set("gcp_compliance_reports.0.cis_12", notifications.GcpCis12)
-	d.Set("gcp_compliance_reports.0.k8s", notifications.GcpK8s)
-	d.Set("gcp_compliance_reports.0.pci", notifications.GcpPci)
-	d.Set("gcp_compliance_reports.0.pci_rev2", notifications.GcpPciRev2)
-	d.Set("gcp_compliance_reports.0.soc", notifications.GcpSoc)
-	d.Set("gcp_compliance_reports.0.soc_rev2", notifications.GcpSocRev2)
+	for block, flags := range reports {
+		// the API returns every report, a block that is not in the configuration
+		// only goes into the state when one of its reports is turned on
+		turnedOn := false
+		for _, flag := range flags {
+			turnedOn = turnedOn || flag
+		}
+		if !turnedOn && len(d.Get(block).([]interface{})) == 0 {
+			continue
+		}
 
-	d.Set("azure_compliance_reports.0.cis", notifications.AzureCis)
-	d.Set("azure_compliance_reports.0.cis_131", notifications.AzureCis131)
-	d.Set("azure_compliance_reports.0.pci", notifications.AzurePci)
-	d.Set("azure_compliance_reports.0.soc", notifications.AzureSoc)
+		// the blocks are lists, which can only be set as a whole
+		if err := d.Set(block, []map[string]bool{flags}); err != nil {
+			return err
+		}
+	}
 
-	d.Set("daily_compliance_reports.0.host_security", notifications.AgentEvents)
-	d.Set("daily_compliance_reports.0.openshift_compliance", notifications.OpenShiftCompliance)
-	d.Set("daily_compliance_reports.0.openshift_compliance_events", notifications.OpenShiftComplianceEvents)
-	d.Set("daily_compliance_reports.0.host_security", notifications.PlatformEvents)
-	d.Set("daily_compliance_reports.0.aws_cloudtrail", notifications.AwsCloudtrailEvents)
-	d.Set("daily_compliance_reports.0.host_security", notifications.AwsComplianceEvents)
-	d.Set("daily_compliance_reports.0.aws_compliance", notifications.AzureComplianceEvents)
-	d.Set("daily_compliance_reports.0.azure_activity_log", notifications.AzureActivityLogEvents)
-	d.Set("daily_compliance_reports.0.gcp_audit_trail", notifications.GcpAuditTrailEvents)
-	d.Set("daily_compliance_reports.0.gcp_compliance", notifications.GcpComplianceEvents)
-
-	d.Set("weekly_snapshot", notifications.TrendReport)
+	return d.Set("weekly_snapshot", notifications.TrendReport)
 }
