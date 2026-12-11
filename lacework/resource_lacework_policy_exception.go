@@ -164,7 +164,9 @@ func resourceLaceworkPolicyExceptionRead(d *schema.ResourceData, meta interface{
 
 	d.SetId(response.Data.ExceptionID)
 	d.Set("description", response.Data.Description)
-	d.Set("constraint", response.Data.Constraints)
+	if err := d.Set("constraint", flattenPolicyExceptionConstraints(response.Data.Constraints)); err != nil {
+		return err
+	}
 	d.Set("updated_time", response.Data.LastUpdateTime)
 	d.Set("updated_by", response.Data.LastUpdateUser)
 
@@ -220,17 +222,69 @@ func importLaceworkPolicyException(_ context.Context, d *schema.ResourceData, me
 	var response api.PolicyExceptionResponse
 	lacework := meta.(*api.Client)
 
-	log.Printf("[INFO] Importing Lacework Policy Exception with guid: %s\n", d.Id())
-
-	err := lacework.V2.Policy.Exceptions.Get(d.Get("policy_id").(string), d.Id(), &response)
-	if err != nil {
+	// the API needs the policy to find an exception, so the import ID carries both
+	policyID, exceptionID, found := strings.Cut(d.Id(), "/")
+	if !found || policyID == "" || exceptionID == "" {
 		return nil, fmt.Errorf(
-			"unable to import Lacework resource. Policy Exception with guid '%s' was not found",
+			"unable to import Lacework resource. Expected an ID with the format POLICY_ID/EXCEPTION_ID, got '%s'",
 			d.Id(),
 		)
 	}
+
+	log.Printf("[INFO] Importing Lacework Policy Exception with guid: %s\n", exceptionID)
+
+	err := lacework.V2.Policy.Exceptions.Get(policyID, exceptionID, &response)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"unable to import Lacework resource. Policy Exception with guid '%s' was not found in policy '%s'",
+			exceptionID, policyID,
+		)
+	}
+
+	d.SetId(response.Data.ExceptionID)
+	d.Set("policy_id", policyID)
+
 	log.Printf("[INFO] Policy Exception found with guid: %s\n", response.Data.ExceptionID)
 	return []*schema.ResourceData{d}, nil
+}
+
+// flattenPolicyExceptionConstraints turns the constraints of the API into the
+// shape of the constraint schema
+func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstraint) []map[string]any {
+	flattened := make([]map[string]any, len(constraints))
+	for i, constraint := range constraints {
+		var fieldValues, fieldValueMap, fieldValuesMap []any
+		for _, fieldValue := range constraint.FieldValues {
+			pair, ok := fieldValue.(map[string]any)
+			if !ok {
+				fieldValues = append(fieldValues, fieldValue)
+				continue
+			}
+
+			// the API returns the value of a key value pair as it was sent: a
+			// string from field_value_map, a list from field_values_map
+			if _, ok := pair["value"].(string); ok {
+				fieldValueMap = append(fieldValueMap, pair)
+				continue
+			}
+
+			// the API also stores numbers in the list, the schema only has strings
+			if values, ok := pair["value"].([]any); ok {
+				for i, value := range values {
+					values[i] = fmt.Sprint(value)
+				}
+			}
+			fieldValuesMap = append(fieldValuesMap, pair)
+		}
+
+		flattened[i] = map[string]any{
+			"field_key":        constraint.FieldKey,
+			"field_values":     fieldValues,
+			"field_value_map":  fieldValueMap,
+			"field_values_map": fieldValuesMap,
+		}
+	}
+	return flattened
 }
 
 func castSchemaSetToConstraintArray(d *schema.ResourceData, attr string) (constraints []api.PolicyExceptionConstraint, err error) {
