@@ -63,8 +63,8 @@ The following arguments are supported:
 
 * `field_key` - (Required) The key of the constraint being applied. The valid keys depend on the policy. See [Field Keys](#field-keys) below for details.
 * `field_values` - (Optional) The values related to the constraint key.
-* `field_value_map` - (Optional, **Deprecated**) FieldValueMap. See [FieldValueMap](#fieldvaluemap) below for details.
-* `field_values_map` - (Optional) FieldValuesMap. See [FieldValueMap](#fieldvaluemap) below for details.
+* `field_value_map` - (Optional, **Deprecated**) FieldValueMap. See [FieldValuesMap](#fieldvaluesmap) below for details.
+* `field_values_map` - (Optional) FieldValuesMap. See [FieldValuesMap](#fieldvaluesmap) below for details.
 
 ### Field Keys
 
@@ -81,7 +81,8 @@ Each policy accepts its own set of keys. These are the keys that most policies o
 The keys `resourceTags`, `resourceLabel` and `k8sResourceLabels` take key value pairs, set them with `field_values_map`.
 All other keys take a list of strings, set them with `field_values`.
 
--> **Note:** The key for resource names is `resourceNames` for AWS policies and `resourceName` for all other policies.
+-> **Note:** The key for resource names is `resourceNames` for AWS policies, `k8sClusterResourceNames` for Kubernetes
+policies and `resourceName` for Azure, GCP and OCI policies.
 
 To see the keys that one policy accepts, use the Lacework CLI. To install this tool follow
 [this documentation](https://docs.lacework.com/cli/).
@@ -97,7 +98,7 @@ $ lacework policy show lacework-global-73 --json | jq '.exceptionConfiguration.c
 
 If a key is not valid for the policy, `terraform apply` fails with an error that lists the valid keys.
 
-### FieldValueMap
+### FieldValuesMap
 
 `field_value_map` allows defining constraint values for the `resourceTags` field key. Where `field_value_map` key
 property is the name a given resource tag, and `value` includes any value that should match this exception. 
