@@ -223,13 +223,14 @@ func importLaceworkPolicyException(_ context.Context, d *schema.ResourceData, me
 	lacework := meta.(*api.Client)
 
 	// the API needs the policy to find an exception, so the import ID carries both
-	policyID, exceptionID, found := strings.Cut(d.Id(), "/")
-	if !found || policyID == "" || exceptionID == "" {
+	ids := strings.Split(d.Id(), "/")
+	if len(ids) != 2 || ids[0] == "" || ids[1] == "" {
 		return nil, fmt.Errorf(
 			"unable to import Lacework resource. Expected an ID with the format POLICY_ID/EXCEPTION_ID, got '%s'",
 			d.Id(),
 		)
 	}
+	policyID, exceptionID := ids[0], ids[1]
 
 	log.Printf("[INFO] Importing Lacework Policy Exception with guid: %s\n", exceptionID)
 
@@ -257,24 +258,35 @@ func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstrai
 		for _, fieldValue := range constraint.FieldValues {
 			pair, ok := fieldValue.(map[string]any)
 			if !ok {
-				fieldValues = append(fieldValues, fieldValue)
+				fieldValues = append(fieldValues, policyExceptionValueToString(fieldValue))
 				continue
+			}
+
+			// the API also accepts the name values for the value of a pair
+			value := pair["value"]
+			if value == nil {
+				value = pair["values"]
 			}
 
 			// the API returns the value of a key value pair as it was sent: a
-			// string from field_value_map, a list from field_values_map
-			if _, ok := pair["value"].(string); ok {
-				fieldValueMap = append(fieldValueMap, pair)
+			// list from field_values_map, a single value from field_value_map
+			values, ok := value.([]any)
+			if !ok {
+				fieldValueMap = append(fieldValueMap, map[string]any{
+					"key":   policyExceptionValueToString(pair["key"]),
+					"value": policyExceptionValueToString(value),
+				})
 				continue
 			}
 
-			// the API also stores numbers in the list, the schema only has strings
-			if values, ok := pair["value"].([]any); ok {
-				for i, value := range values {
-					values[i] = fmt.Sprint(value)
-				}
+			valueList := make([]any, len(values))
+			for j, v := range values {
+				valueList[j] = policyExceptionValueToString(v)
 			}
-			fieldValuesMap = append(fieldValuesMap, pair)
+			fieldValuesMap = append(fieldValuesMap, map[string]any{
+				"key":   policyExceptionValueToString(pair["key"]),
+				"value": valueList,
+			})
 		}
 
 		flattened[i] = map[string]any{
@@ -285,6 +297,17 @@ func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstrai
 		}
 	}
 	return flattened
+}
+
+// policyExceptionValueToString turns a value of the API into a string. The API
+// also stores numbers and booleans in a key value pair, the schema only has
+// strings
+func policyExceptionValueToString(value any) string {
+	if value == nil {
+		return ""
+	}
+	// the SDK decodes a number as a json.Number, which prints as it was sent
+	return fmt.Sprint(value)
 }
 
 func castSchemaSetToConstraintArray(d *schema.ResourceData, attr string) (constraints []api.PolicyExceptionConstraint, err error) {
