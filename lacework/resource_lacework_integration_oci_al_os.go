@@ -149,11 +149,14 @@ func resourceLaceworkIntegrationOciAlOsCreate(d *schema.ResourceData, meta inter
 		log.Printf("[INFO] Creating %s integration\n", api.OciAlOsCloudAccount.String())
 		response, err := lacework.V2.CloudAccounts.Create(oci)
 		if err != nil {
-			// The integration type is behind a feature flag. Retrying cannot turn it on.
+			// A 403 is a disabled feature flag or an API key without permission.
+			// Retrying fixes neither.
 			if api.IsErrorStatusCode(err, http.StatusForbidden) {
 				return retry.NonRetryableError(fmt.Errorf(
 					"Error creating %s integration: %s\n\nThe OCI audit log integration "+
-						"is not enabled for this Lacework account. Contact your Lacework representative.",
+						"may not be enabled for this Lacework account, or the API key may not have "+
+						"permission to create integrations. Check the API key permissions, then "+
+						"contact your Lacework representative.",
 					api.OciAlOsCloudAccount.String(), err,
 				))
 			}
