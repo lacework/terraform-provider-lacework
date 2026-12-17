@@ -1,0 +1,82 @@
+package lacework
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/lacework/go-sdk/v2/api"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestFlattenPolicyExceptionConstraints(t *testing.T) {
+	// the API returns each constraint as it was sent. A direct API call can
+	// send a number or a boolean in a pair, a single value, and the name
+	// values for the value of a pair. Read must not fail on a value that is
+	// not a string
+	decoder := json.NewDecoder(strings.NewReader(`{"data": {"constraints": [
+		{"fieldKey": "accountIds", "fieldValues": ["222222222222", "111111111111"]},
+		{"fieldKey": "resourceNames", "fieldValues": [1234567, true]},
+		{"fieldKey": "resourceTags", "fieldValues": [
+			{"key": "team", "value": ["a", 1, 111111111111, 1.5, true]},
+			{"key": "owner", "values": ["b"]},
+			{"key": "env", "value": "dev"},
+			{"key": "cost", "value": 1234567}
+		]}
+	]}}`))
+	// the SDK decodes each response with UseNumber
+	decoder.UseNumber()
+	var response api.PolicyExceptionResponse
+	assert.Nil(t, decoder.Decode(&response))
+
+	d := schema.TestResourceDataRaw(t, resourceLaceworkPolicyException().Schema, map[string]any{})
+	assert.Nil(t, d.Set("constraint", flattenPolicyExceptionConstraints(response.Data.Constraints)))
+
+	constraints := map[string]map[string]any{}
+	for _, c := range d.Get("constraint").(*schema.Set).List() {
+		constraint := c.(map[string]any)
+		constraints[constraint["field_key"].(string)] = constraint
+	}
+	assert.Len(t, constraints, 3)
+
+	assert.Equal(t, []any{"222222222222", "111111111111"}, constraints["accountIds"]["field_values"])
+	assert.Equal(t, []any{"1234567", "true"}, constraints["resourceNames"]["field_values"])
+
+	// a list value belongs to field_values_map, a single value to the deprecated field_value_map
+	tags := constraints["resourceTags"]
+	assert.Empty(t, tags["field_values"])
+	assert.ElementsMatch(t,
+		[]any{
+			map[string]any{"key": "team", "value": []any{"a", "1", "111111111111", "1.5", "true"}},
+			map[string]any{"key": "owner", "value": []any{"b"}},
+		},
+		tags["field_values_map"].(*schema.Set).List(),
+	)
+	assert.ElementsMatch(t,
+		[]any{
+			map[string]any{"key": "env", "value": "dev"},
+			map[string]any{"key": "cost", "value": "1234567"},
+		},
+		tags["field_value_map"].(*schema.Set).List(),
+	)
+}
+
+func TestImportPolicyExceptionInvalidID(t *testing.T) {
+	for _, id := range []string{
+		"1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+		"/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+		"lacework-global-73/",
+		"lacework-global-73/1a2b3c4d/5e6f",
+	} {
+		t.Run(id, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, resourceLaceworkPolicyException().Schema, map[string]any{})
+			d.SetId(id)
+
+			// an ID that is not valid must fail before the API is called
+			_, err := importLaceworkPolicyException(context.Background(), d, &api.Client{})
+			assert.ErrorContains(t, err, "POLICY_ID/EXCEPTION_ID")
+		})
+	}
+}
