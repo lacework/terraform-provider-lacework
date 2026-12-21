@@ -77,8 +77,25 @@ property is the name a given resource tag, and `value` includes a list of values
 
 ## Import
 
-A Lacework policy can be imported using a `POLICY_ID` and `EXCEPTION_ID`, e.g.
+A Lacework policy exception can be imported using the `POLICY_ID` and the `EXCEPTION_ID`, separated by a `/`, e.g.
 
 ```
-$ terraform import lacework_policy_exception.example YourLQLPolicyID YourExceptionID
+$ terraform import lacework_policy_exception.example lacework-global-73/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
 ```
+
+Or with an `import` block:
+
+```hcl
+import {
+  id = "lacework-global-73/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
+  to = lacework_policy_exception.example
+}
+```
+
+A key value pair that has a single value, and not a list of values, is imported as `field_values_map` with a
+list of one value. If the configuration has that pair in the deprecated `field_value_map`, the first plan after
+the import shows a difference. It converges after one apply.
+
+-> **Note:** To retrieve the `EXCEPTION_ID` of the exceptions of a policy, use the Lacework CLI command
+`lacework policy-exception list <policy_id>`. To install this tool follow
+[this documentation](https://docs.lacework.com/cli/).
