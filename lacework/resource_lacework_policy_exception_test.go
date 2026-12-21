@@ -3,6 +3,8 @@ package lacework
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -103,4 +105,23 @@ func TestImportPolicyExceptionInvalidID(t *testing.T) {
 			assert.ErrorContains(t, err, "POLICY_ID/EXCEPTION_ID")
 		})
 	}
+}
+
+func TestImportPolicyExceptionKeepsAPIError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+
+	client, err := api.NewClient("test", api.WithURL(srv.URL), api.WithToken("token"))
+	assert.Nil(t, err)
+
+	d := schema.TestResourceDataRaw(t, resourceLaceworkPolicyException().Schema, map[string]any{})
+	d.SetId("lacework-global-73/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d")
+
+	// a failure that is not a 404 must show its cause, not "was not found"
+	_, err = importLaceworkPolicyException(context.Background(), d, client)
+	assert.ErrorContains(t, err, "[401]")
+	assert.ErrorContains(t, err, "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d")
+	assert.ErrorContains(t, err, "lacework-global-73")
 }

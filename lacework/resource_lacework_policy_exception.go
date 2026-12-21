@@ -237,8 +237,9 @@ func importLaceworkPolicyException(_ context.Context, d *schema.ResourceData, me
 
 	err := lacework.V2.Policy.Exceptions.Get(policyID, exceptionID, &response)
 	if err != nil {
-		return nil, fmt.Errorf(
-			"unable to import Lacework resource. Policy Exception with guid '%s' was not found in policy '%s'",
+		// keep the API error, a failure is not always a 404
+		return nil, errors.Wrapf(err,
+			"unable to import Lacework resource. Failed to get Policy Exception with guid '%s' of policy '%s'",
 			exceptionID, policyID,
 		)
 	}
