@@ -54,7 +54,7 @@ resource "lacework_policy_exception" "example" {
 The following arguments are supported:
 
 * `description` - (Required) The description of the policy exception.
-* `policy_id` - (Required) The id of the policy the exception is associated.
+* `policy_id` - (Required) The id of the policy the exception is associated with.
 * `constraint` - (Required) Constraint. See [Constraint](#constraint) below for details.
 
 ### Constraint
