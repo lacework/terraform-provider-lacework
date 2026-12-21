@@ -74,7 +74,7 @@ The following arguments are supported:
 * `aws_compliance_reports` - (Optional) Compliance reports for Aws. See [Aws Compliance Reports](#aws-compliance-reports) below for details.
 * `azure_compliance_reports` - (Optional) Compliance reports for Azure. See [Azure Compliance Reports](#azure-compliance-reports) below for details.
 * `gcp_compliance_reports` - (Optional) Compliance reports for Gcp. See [Gcp Compliance Reports](#gcp-compliance-reports) below for details.
-* `daily_compliance_reports` - (Optional) Daily event summary reports. See [Daily Compliance Reports](#faily-compliance-reports) below for details.
+* `daily_compliance_reports` - (Optional) Daily event summary reports. See [Daily Compliance Reports](#daily-compliance-reports) below for details.
 * `weekly_snapshot` - (Optional) A weekly compliance trend report for all monitored resources. Defaults to `false`.
 
 ### Aws Compliance Reports
@@ -125,8 +125,14 @@ The following arguments are supported:
 * `aws_cloudtrail` - (Optional) AWS CloudTrail. Defaults to `false`.
 * `aws_compliance` - (Optional) AWS Compliance. Defaults to `false`.
 * `azure_activity_log` - (Optional) Azure Activity Log. Defaults to `false`.
+* `azure_compliance` - (Optional) Azure Compliance. Defaults to `false`.
 * `gcp_audit_trail` - (Optional) GCP Audit Trail. Defaults to `false`.
 * `gcp_compliance` - (Optional) GCP Compliance. Defaults to `false`.
+
+-> **Note:** Each argument turns on only its own report. In provider versions `v2.9.0` and earlier, `host_security` also
+turned on the `platform` and `aws_compliance` reports, `aws_compliance` turned on the `azure_compliance` report in
+place of its own report, and the `platform` and `azure_compliance` arguments had no effect. After an upgrade, the
+first `terraform plan` can show a change for these reports. To keep a report, set its argument to `true`.
 
 ## Import
 
