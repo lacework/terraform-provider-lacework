@@ -131,7 +131,7 @@ func resourceLaceworkAlertProfileRead(d *schema.ResourceData, meta interface{}) 
 	if err := d.Set("extends", response.Data.Extends); err != nil {
 		return err
 	}
-	if err := d.Set("alert", ownAlertTemplates(response.Data.Alerts, parent.Data.Alerts, stateAlerts)); err != nil {
+	if err := d.Set("alert", flattenAlertTemplates(response.Data.Alerts, parent.Data.Alerts, stateAlerts)); err != nil {
 		return err
 	}
 	if err := d.Set("fields", setAlertProfileFields(response.Data.Fields)); err != nil {
@@ -235,10 +235,10 @@ func sanitizeAlertTemplateKeys(itemMap map[string]interface{}) map[string]interf
 	return newMap
 }
 
-// ownAlertTemplates drops alerts inherited unchanged from the parent profile,
+// flattenAlertTemplates drops alerts inherited unchanged from the parent profile,
 // unless they are already in state (the user declared an identical alert),
 // and returns the rest in the schema's snake_case shape.
-func ownAlertTemplates(alerts, parentAlerts, stateAlerts []api.AlertTemplate) []map[string]interface{} {
+func flattenAlertTemplates(alerts, parentAlerts, stateAlerts []api.AlertTemplate) []map[string]interface{} {
 	inherited := make(map[api.AlertTemplate]bool, len(parentAlerts))
 	for _, t := range parentAlerts {
 		inherited[t] = true
