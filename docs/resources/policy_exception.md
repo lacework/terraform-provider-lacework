@@ -55,7 +55,7 @@ The following arguments are supported:
 
 * `description` - (Required) The description of the policy exception.
 * `policy_id` - (Required) The id of the policy the exception is associated.
-* `constraint` - (Required) Constraint. See [Constraint](#Constraint) below for details.
+* `constraint` - (Required) Constraint. See [Constraint](#constraint) below for details.
 
 ### Constraint
 
@@ -101,7 +101,7 @@ If a key is not valid for the policy, `terraform apply` fails with an error that
 ### FieldValuesMap
 
 `field_value_map` allows defining constraint values for the `resourceTags` field key. Where `field_value_map` key
-property is the name a given resource tag, and `value` includes any value that should match this exception. 
+property is the name of a given resource tag, and `value` includes any value that should match this exception.
 **Deprecated** Use `field_values_map` instead.
 
 `field_values_map` allows defining constraint values for the field keys that take key value pairs, such as `resourceTags`.
