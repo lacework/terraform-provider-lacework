@@ -92,6 +92,10 @@ import {
 }
 ```
 
+A key value pair that has a single value, and not a list of values, is imported as `field_values_map` with a
+list of one value. If the configuration has that pair in the deprecated `field_value_map`, the first plan after
+the import shows a difference. It converges after one apply.
+
 -> **Note:** To retrieve the `EXCEPTION_ID` of the exceptions of a policy, use the Lacework CLI command
 `lacework policy-exception list <policy_id>`. To install this tool follow
 [this documentation](https://docs.lacework.com/cli/).

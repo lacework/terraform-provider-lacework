@@ -164,7 +164,8 @@ func resourceLaceworkPolicyExceptionRead(d *schema.ResourceData, meta interface{
 
 	d.SetId(response.Data.ExceptionID)
 	d.Set("description", response.Data.Description)
-	if err := d.Set("constraint", flattenPolicyExceptionConstraints(response.Data.Constraints)); err != nil {
+	constraints := flattenPolicyExceptionConstraints(response.Data.Constraints, policyExceptionFieldValueMapKeys(d))
+	if err := d.Set("constraint", constraints); err != nil {
 		return err
 	}
 	d.Set("updated_time", response.Data.LastUpdateTime)
@@ -249,9 +250,26 @@ func importLaceworkPolicyException(_ context.Context, d *schema.ResourceData, me
 	return []*schema.ResourceData{d}, nil
 }
 
+// policyExceptionFieldValueMapKeys returns the pairs that the state has in the
+// deprecated field_value_map, as {field key, pair key}
+func policyExceptionFieldValueMapKeys(d *schema.ResourceData) map[[2]string]bool {
+	keys := map[[2]string]bool{}
+	for _, c := range d.Get("constraint").(*schema.Set).List() {
+		constraint := c.(map[string]any)
+		for _, p := range constraint["field_value_map"].(*schema.Set).List() {
+			pair := p.(map[string]any)
+			keys[[2]string{constraint["field_key"].(string), pair["key"].(string)}] = true
+		}
+	}
+	return keys
+}
+
 // flattenPolicyExceptionConstraints turns the constraints of the API into the
-// shape of the constraint schema
-func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstraint) []map[string]any {
+// shape of the constraint schema. fieldValueMapKeys has the pairs that stay in
+// the deprecated field_value_map
+func flattenPolicyExceptionConstraints(
+	constraints []api.PolicyExceptionConstraint, fieldValueMapKeys map[[2]string]bool,
+) []map[string]any {
 	flattened := make([]map[string]any, len(constraints))
 	for i, constraint := range constraints {
 		var fieldValues, fieldValueMap, fieldValuesMap []any
@@ -270,13 +288,21 @@ func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstrai
 
 			// the API returns the value of a key value pair as it was sent: a
 			// list from field_values_map, a single value from field_value_map
+			key := policyExceptionValueToString(pair["key"])
 			values, ok := value.([]any)
 			if !ok {
-				fieldValueMap = append(fieldValueMap, map[string]any{
-					"key":   policyExceptionValueToString(pair["key"]),
-					"value": policyExceptionValueToString(value),
-				})
-				continue
+				if fieldValueMapKeys[[2]string{constraint.FieldKey, key}] {
+					fieldValueMap = append(fieldValueMap, map[string]any{
+						"key":   key,
+						"value": policyExceptionValueToString(value),
+					})
+					continue
+				}
+				// a single value that the state does not have in field_value_map
+				// (an import, or a pair made outside Terraform) becomes a list of
+				// one value. Terraform does not write a deprecated argument to a
+				// generated configuration, so the pair would not be in it
+				values = []any{value}
 			}
 
 			valueList := make([]any, len(values))
@@ -284,7 +310,7 @@ func flattenPolicyExceptionConstraints(constraints []api.PolicyExceptionConstrai
 				valueList[j] = policyExceptionValueToString(v)
 			}
 			fieldValuesMap = append(fieldValuesMap, map[string]any{
-				"key":   policyExceptionValueToString(pair["key"]),
+				"key":   key,
 				"value": valueList,
 			})
 		}
