@@ -29,6 +29,7 @@ resource "lacework_team_member" "harry" {
   first_name = "Harry"
   last_name  = "Potter"
   email      = "harry@hogwarts.io"
+  company    = "Hogwarts"
 }
 ```
 Team member with **Administrator Role** access.
@@ -38,6 +39,7 @@ resource "lacework_team_member" "hermione" {
   first_name    = "Hermione"
   last_name     = "Granger"
   email         = "hermione@hogwarts.io"
+  company       = "Hogwarts"
   administrator = true
 }
 ```
@@ -62,6 +64,7 @@ resource "lacework_team_member" "ron" {
   first_name = "Ron"
   last_name  = "Weasley"
   email      = "ron@hogwarts.io"
+  company    = "Hogwarts"
 
   organization {
     user = true
@@ -77,6 +80,7 @@ resource "lacework_team_member" "albus" {
   first_name = "Albus"
   last_name  = "Dumbledore"
   email      = "albus@hogwarts.io"
+  company    = "Hogwarts"
 
   organization {
     administrator = true
@@ -93,6 +97,7 @@ resource "lacework_team_member" "severus" {
   first_name = "Severus"
   last_name  = "Snape"
   email      = "severus@hogwarts.io"
+  company    = "Hogwarts"
 
   organization {
     admin_accounts = ["SLYTHERIN"]
@@ -108,6 +113,7 @@ The following arguments are supported:
 * `first_name` - (Required) The team member first name.
 * `last_name` - (Required) The team member last name.
 * `email` - (Required) The team member email address, which will also be used as the username.
+* `company` - (Required) The team member company name.
 * `administrator` - (Optional) Set to `true` to make the team member an administrator, otherwise the member will be a regular user. Defaults to `false`.
 * `organization` - (Optional) Use this block to manage organization-level team members. See [Organization](#organization) below for details.
 * `enabled` - (Optional) The state of the team member. Defaults to `true`.
