@@ -49,7 +49,7 @@ To manage team members at the organization-level you need to define a Lacework p
 
 ```hcl
 provider "lacework" {
-  alias        = "org"
+  alias        = "organization"
   organization = true
 }
 ```
@@ -58,7 +58,7 @@ Team member that has **User Role** access for all accounts within the Lacework o
 
 ```hcl
 resource "lacework_team_member" "ron" {
-  provider   = lacework.org
+  provider   = lacework.organization
   first_name = "Ron"
   last_name  = "Weasley"
   email      = "ron@hogwarts.io"
@@ -73,7 +73,7 @@ Team member with **Administrator** privileges for all accounts within the organi
 
 ```hcl
 resource "lacework_team_member" "albus" {
-  provider   = lacework.org
+  provider   = lacework.organization
   first_name = "Albus"
   last_name  = "Dumbledore"
   email      = "albus@hogwarts.io"
@@ -89,7 +89,7 @@ administrator for `SLYTHERIN` account, and a regular user for `HUFFLEPUFF`, `RAV
 
 ```hcl
 resource "lacework_team_member" "severus" {
-  provider   = lacework.org
+  provider   = lacework.organization
   first_name = "Severus"
   last_name  = "Snape"
   email      = "severus@hogwarts.io"
